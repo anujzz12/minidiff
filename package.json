@@ -1,0 +1,49 @@
+{
+  "name": "minidiff",
+  "productName": "MiniDiff",
+  "version": "0.1.0",
+  "author": "anujzz12",
+  "license": "MIT",
+  "homepage": "https://github.com/anujzz12/minidiff",
+  "repository": { "type": "git", "url": "https://github.com/anujzz12/minidiff.git" },
+  "description": "minimal desktop shell around the Diffchecker website",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "start:offline": "electron . --proxy-server=127.0.0.1:9",
+    "dev": "nodemon --watch . --ext js,css,html --exec \"electron .\"",
+    "dev:offline": "nodemon --watch . --ext js,css,html --exec \"electron . --proxy-server=127.0.0.1:9\"",
+    "dist": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "nodemon": "^3.1.14"
+  },
+  "build": {
+    "appId": "com.anujzz12.minidiff",
+    "productName": "MiniDiff",
+    "directories": { "output": "dist" },
+    "files": ["src/**/*", "build/icon.png"],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": { 
+      "artifactName": "${name}-${version}-setup.${ext}",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "MiniDiff",
+      "menuCategory": "MiniDiff",
+      "include": "build/installer.nsh",
+      "license": "LICENSE.txt",
+      "runAfterFinish": true
+    },
+    "portable": { "artifactName": "${name}-${version}-portable.${ext}" }
+  }
+}
