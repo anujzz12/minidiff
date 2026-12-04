@@ -1,7 +1,7 @@
 {
   "name": "minidiff",
   "productName": "MiniDiff",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "anujzz12",
   "license": "MIT",
   "homepage": "https://github.com/anujzz12/minidiff",
@@ -14,6 +14,11 @@
     "dev": "nodemon --watch . --ext js,css,html --exec \"electron .\"",
     "dev:offline": "nodemon --watch . --ext js,css,html --exec \"electron . --proxy-server=127.0.0.1:9\"",
     "dist": "electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "@ghostery/adblocker-electron": "^2.20.3",
+    "@vscode/vscode-languagedetection": "^1.0.23",
+    "highlight.js": "^11.12.0"
   },
   "devDependencies": {
     "electron": "^45.5.0",

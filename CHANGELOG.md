@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.0 - 2026-12-04
+
+- slim custom title bar.
+- theme toggle in the title bar.
+- always-on-top pin, (remembers past between launches)
+- syntax highlighting in the editors and the diff view. (@vscode/vscode-languagedetection)
+- ad and tracker blocking using @ghostery/adblocker-electron.
+
 ## v0.1.0 - 2026-12-02
 
 First release.

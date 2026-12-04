@@ -1,9 +1,12 @@
-const { app, BrowserWindow, ipcMain, shell, clipboard, Menu, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, clipboard, Menu, screen, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { ElectronBlocker } = require('@ghostery/adblocker-electron');
+const { runHighlight } = require('./syntax');
 
-const SITE_URL = 'https://www.diffchecker.com/';
-const TITLEBAR_HEIGHT = 32;
+
+const SITE_URL = process.env.MINIDIFF_URL || 'https://www.diffchecker.com/';
+const APP_ID = 'com.anujzz12.minidiff';
 const FALLBACK_BG = '#f8faf9';
 
 function isInternal(url) {
@@ -25,11 +28,13 @@ function loadState() {
   try {
     const s = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
     const b = s.bounds;
-    const visible = screen.getAllDisplays().some((d) => {
-      const a = d.workArea;
-      return b.x < a.x + a.width && b.x + b.width > a.x && b.y < a.y + a.height && b.y + b.height > a.y;
-    });
-    return visible ? s : {};
+    const visible =
+      b &&
+      screen.getAllDisplays().some((d) => {
+        const a = d.workArea;
+        return b.x < a.x + a.width && b.x + b.width > a.x && b.y < a.y + a.height && b.y + b.height > a.y;
+      });
+    return visible ? s : { pinned: !!s.pinned, maximized: false };
   } catch {
     return {};
   }
@@ -39,12 +44,40 @@ function saveState(win) {
   try {
     fs.writeFileSync(
       stateFile,
-      JSON.stringify({ bounds: win.getNormalBounds(), maximized: win.isMaximized() })
+      JSON.stringify({
+        bounds: win.getNormalBounds(),
+        maximized: win.isMaximized(),
+        pinned: win.isAlwaysOnTop(),
+      })
     );
   } catch {}
 }
 
-// for debuging
+
+
+const ADBLOCK_CACHE = path.join(app.getPath('userData'), 'adblock-engine.bin');
+const ADBLOCK_MAX_AGE = 7 * 24 * 60 * 60 * 1000; //week
+
+async function enableAdblock() {
+  try {
+    try {
+      if (Date.now() - fs.statSync(ADBLOCK_CACHE).mtimeMs > ADBLOCK_MAX_AGE) fs.unlinkSync(ADBLOCK_CACHE);
+    } catch {}
+
+    const blocker = await ElectronBlocker.fromPrebuiltAdsAndTracking(fetch, {
+      path: ADBLOCK_CACHE,
+      read: fs.promises.readFile,
+      write: fs.promises.writeFile,
+    });
+    blocker.enableBlockingInSession(session.defaultSession);
+  } catch (err) {
+    console.error('adblock disabled:', err.message);
+  }
+}
+
+
+
+// Ctrl+Shift+D copies dom skeleton for debugging purpose
 
 function domSkeleton() {
   const out = [];
@@ -55,8 +88,8 @@ function domSkeleton() {
     const cls = (el.getAttribute('class') || '')
       .split(/\s+/)
       .filter(Boolean)
-      .slice(0, 5)
-      .map((c) => c.slice(0, 45));
+      .slice(0, 8)
+      .map((c) => c.slice(0, 120));
     if (cls.length) s += '.' + cls.join('.');
     const t = el.getAttribute('data-testid');
     if (t) s += '[data-testid=' + t + ']';
@@ -64,10 +97,10 @@ function domSkeleton() {
     return s + '  ' + Math.round(r.width) + 'x' + Math.round(r.height);
   };
   const walk = (el, depth) => {
-    if (out.length > 500 || depth > 10 || SKIP.has(el.tagName.toUpperCase())) return;
+    if (out.length > 700 || depth > 16 || SKIP.has(el.tagName.toUpperCase())) return;
     if (getComputedStyle(el).display === 'none') return;
     out.push('  '.repeat(depth) + label(el));
-    if (el.children.length > 30) {
+    if (el.children.length > 14) {
       out.push('  '.repeat(depth + 1) + '... ' + el.children.length + ' children (skipped)');
       return;
     }
@@ -85,6 +118,7 @@ function domSkeleton() {
 function createWindow() {
   const state = loadState();
   const css = fs.readFileSync(path.join(__dirname, 'inject.css'), 'utf8');
+  const iconPath = path.join(__dirname, '..', 'build', 'icon.png');
 
   const win = new BrowserWindow({
     width: state.bounds?.width ?? 1180,
@@ -94,11 +128,10 @@ function createWindow() {
     minWidth: 640,
     minHeight: 420,
     show: false,
-    backgroundColor: FALLBACK_BG,
+    frame: false, // FRAMELESS!! LETS GO BABY😍😍
     title: app.name,
-    icon: path.join(__dirname, '..', 'build', 'icon.png'),
-    titleBarStyle: 'hidden', // no native title bar...
-    titleBarOverlay: { color: FALLBACK_BG, symbolColor: '#1f2937', height: TITLEBAR_HEIGHT }, // ...but keep native min/max/close
+    backgroundColor: FALLBACK_BG,
+    ...(fs.existsSync(iconPath) ? { icon: iconPath } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -109,8 +142,12 @@ function createWindow() {
   });
 
   const wc = win.webContents;
-  win.on('page-title-updated', (e) => e.preventDefault());
   let shown = false;
+
+  if (state.pinned) win.setAlwaysOnTop(true);
+  win.on('page-title-updated', (e) => e.preventDefault());
+  win.on('maximize', () => wc.send('win:maximized', true));
+  win.on('unmaximize', () => wc.send('win:maximized', false));
 
   const reveal = () => {
     if (shown) return;
@@ -182,19 +219,41 @@ function createWindow() {
 
 ipcMain.on('chrome:bg', (event, rgb) => {
   const win = BrowserWindow.fromWebContents(event.sender);
-  if (!win || win.isDestroyed() || process.platform === 'darwin') return;
+  if (!win || win.isDestroyed()) return;
   if (!rgb || ![rgb.r, rgb.g, rgb.b].every(Number.isFinite)) return;
+  win.setBackgroundColor('#' + [rgb.r, rgb.g, rgb.b].map((v) => v.toString(16).padStart(2, '0')).join(''));
+});
 
-  const hex = '#' + [rgb.r, rgb.g, rgb.b].map((v) => v.toString(16).padStart(2, '0')).join('');
-  const luminance = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
+// window controls for custom title bar
+const winFrom = (e) => BrowserWindow.fromWebContents(e.sender);
+ipcMain.on('win:minimize', (e) => winFrom(e)?.minimize());
+ipcMain.on('win:toggle-maximize', (e) => {
+  const w = winFrom(e);
+  if (w) (w.isMaximized() ? w.unmaximize() : w.maximize());
+});
+ipcMain.on('win:close', (e) => winFrom(e)?.close());
+ipcMain.handle('win:is-maximized', (e) => winFrom(e)?.isMaximized() ?? false);
+ipcMain.handle('win:is-pinned', (e) => winFrom(e)?.isAlwaysOnTop() ?? false);
+ipcMain.handle('win:toggle-pin', (e) => {
+  const w = winFrom(e);
+  if (!w) return false;
+  w.setAlwaysOnTop(!w.isAlwaysOnTop());
+  return w.isAlwaysOnTop();
+});
+
+
+
+
+ipcMain.handle('hl:run', async (_e, req) => {
   try {
-    win.setTitleBarOverlay({
-      color: hex,
-      symbolColor: luminance > 0.5 ? '#1f2937' : '#e5e7eb',
-      height: TITLEBAR_HEIGHT,
-    });
-    win.setBackgroundColor(hex);
-  } catch {}
+    if (!req || !Array.isArray(req.texts) || !req.texts.every((t) => typeof t === 'string')) {
+      return { lang: null, results: [] };
+    }
+    return await runHighlight(req.texts, typeof req.lang === 'string' ? req.lang : 'auto');
+  } catch (err) {
+    console.error('highlight failed:', err.message);
+    return { lang: null, results: (req?.texts || []).map(() => []) };
+  }
 });
 
 
@@ -211,8 +270,8 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
 
-  app.whenReady().then(() => {
-    app.setAppUserModelId('com.anujzz12.minidiff');
+  app.whenReady().then(async () => {
+    app.setAppUserModelId(APP_ID); // taskbar icon/grouping
     Menu.setApplicationMenu(null);
     createWindow();
     app.on('activate', () => {

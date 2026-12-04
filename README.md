@@ -2,6 +2,20 @@
 
 A minimal desktop shell around [diffchecker.com](https://www.diffchecker.com)'s text diff.
 
+
+[v0.2.0](https://github.com/anujzz12/minidiff/releases/tag/v0.2.0)
+
+added:
+- syntax highlighting
+- themes toggle
+- slim title bar; always on top pin
+- ads and trackers blocker
+
+![alt text](ss/image-1.png)
+![alt text](ss/image-2.png)
+
+[v0.1.0](https://github.com/anujzz12/minidiff/releases/tag/v0.1.0)
+
 ![alt text](ss/image.png)
 
 ## Install
@@ -17,9 +31,12 @@ Click **More info**, then **Run anyway**.
 
 ## What it does/have
 
+- frameless window with a slim custom title bar: theme toggle, always-on-top pin.
 - super minimal - to the point app for diffchecker's text diff feature (as of now)
 - strips the site chrome; only the diff is left, no clutter at all
-- ad hidden
+- blocks all ads and trackers (@ghostery/adblocker-electron)
+- syntax highlighting (@vscode/vscode-languagedetection)
+
 
 ## Shortcuts
 
