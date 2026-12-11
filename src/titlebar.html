@@ -1,0 +1,123 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Minidiff</title>
+<style>
+  :root { --bg: #f8faf9; --fg: #1f2937; color-scheme: light; }
+  html { height: 100%; background: var(--bg); }
+  body { margin: 0; height: 28px; overflow: hidden; background: var(--bg); color: var(--fg);
+         -webkit-app-region: drag; user-select: none; font: 11px/1 system-ui, sans-serif; }
+  .row { display: flex; justify-content: flex-end; align-items: stretch; height: 28px; }
+  button, select { -webkit-app-region: no-drag; appearance: none; border: 0; background: transparent;
+    color: inherit; padding: 0; cursor: default; opacity: .65; outline: none;
+    transition: background-color .12s, opacity .12s; }
+  button { width: 38px; display: flex; align-items: center; justify-content: center; }
+  select { font: inherit; padding: 0 10px; field-sizing: content; max-width: 170px; text-align: center; }
+  button:hover, select:hover { opacity: 1; background: rgba(127,127,127,.2); }
+  button.on { opacity: 1; }
+  button.on circle { fill: currentColor; }
+  button.close:hover { background: #e81123; color: #fff; }
+  [hidden] { display: none !important; }
+  svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2;
+        stroke-linecap: round; stroke-linejoin: round; }
+  .theme svg { width: 14px; height: 14px; stroke-width: 1.5; }
+</style>
+</head>
+<body>
+<div class="row">
+  <select class="lang" title="Syntax highlighting"></select>
+  <button class="pin"></button>
+  <button class="theme" title="Toggle theme" hidden></button>
+  <button class="min" title="Minimize"></button>
+  <button class="max"></button>
+  <button class="close" title="Close"></button>
+</div>
+<script>
+  const ICONS = {
+    min: '<svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg>',
+    max: '<svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7" rx="1"/></svg>',
+    restore: '<svg viewBox="0 0 12 12"><rect x="2.5" y="4" width="5.5" height="5.5" rx="1"/><path d="M4 4V3.5a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1V7a1 1 0 0 1-1 1H8"/></svg>',
+    close: '<svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>',
+    pin: '<svg viewBox="0 0 12 12"><circle cx="6" cy="4.2" r="2.4"/><path d="M6 6.6v4.2"/></svg>',
+  };
+  // [highlight.js id, label]
+  const LANGS = [
+    ['javascript', 'JavaScript'], ['typescript', 'TypeScript'], ['json', 'JSON'], ['python', 'Python'],
+    ['java', 'Java'], ['c', 'C'], ['cpp', 'C++'], ['csharp', 'C#'], ['go', 'Go'], ['rust', 'Rust'],
+    ['php', 'PHP'], ['ruby', 'Ruby'], ['swift', 'Swift'], ['kotlin', 'Kotlin'], ['bash', 'Shell'],
+    ['powershell', 'PowerShell'], ['sql', 'SQL'], ['css', 'CSS'], ['scss', 'SCSS'], ['xml', 'HTML / XML'],
+    ['yaml', 'YAML'], ['markdown', 'Markdown'], ['ini', 'INI / TOML'], ['dockerfile', 'Dockerfile'],
+    ['lua', 'Lua'], ['dart', 'Dart'],
+  ];
+  const LABEL = Object.fromEntries(LANGS);
+
+  const $ = (s) => document.querySelector(s);
+  const langSel = $('.lang'), pinBtn = $('.pin'), themeBtn = $('.theme'), maxBtn = $('.max');
+  let isMax = false, isPinned = false;
+
+
+
+  // language picker
+  langSel.innerHTML = '<option value="auto">Auto</option><option value="off">Off</option>' +
+    LANGS.map(([id, label]) => `<option value="${id}">${label}</option>`).join('');
+  const autoOpt = langSel.querySelector('option[value="auto"]');
+  const setDetected = (id) => { autoOpt.textContent = id ? 'Auto · ' + (LABEL[id] || id) : 'Auto'; };
+  langSel.onchange = () => { dc.send('hl:set-mode', langSel.value); if (langSel.value !== 'auto') setDetected(null); langSel.blur(); };
+
+
+
+  // window buttons
+  const renderMax = () => { maxBtn.innerHTML = isMax ? ICONS.restore : ICONS.max; maxBtn.title = isMax ? 'Restore' : 'Maximize'; };
+  const renderPin = () => { pinBtn.classList.toggle('on', isPinned); pinBtn.title = isPinned ? 'Unpin from top' : 'Keep on top'; };
+  pinBtn.innerHTML = ICONS.pin;
+  $('.min').innerHTML = ICONS.min;
+  $('.close').innerHTML = ICONS.close;
+  $('.min').onclick = () => dc.send('win:minimize');
+  maxBtn.onclick = () => dc.send('win:toggle-maximize');
+  $('.close').onclick = () => dc.send('win:close');
+  pinBtn.onclick = async () => { isPinned = await dc.invoke('win:toggle-pin'); renderPin(); };
+  themeBtn.onclick = () => dc.send('theme:click');
+
+  
+  
+
+  function applyTheme(t) {
+    if (!t) return;
+    const root = document.documentElement.style;
+    root.setProperty('--bg', t.hex);
+    root.setProperty('--fg', t.light ? '#1f2937' : '#e5e7eb');
+    root.colorScheme = t.light ? 'light' : 'dark'; 
+  }
+  const SHAPES = new Set(['path', 'circle', 'rect', 'line', 'polyline', 'polygon']);
+  const ATTRS = new Set(['d', 'cx', 'cy', 'r', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'rx', 'ry', 'width', 'height', 'points']);
+  function applyIcon(icon) {
+    themeBtn.hidden = !icon;
+    themeBtn.replaceChildren();
+    if (!icon) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', /^[\d\s.\-]+$/.test(icon.viewBox || '') ? icon.viewBox : '0 0 16 16');
+    for (const s of icon.shapes || []) {
+      if (!SHAPES.has(s.tag)) continue;
+      const el = document.createElementNS(NS, s.tag);
+      for (const [k, v] of Object.entries(s.attrs || {})) if (ATTRS.has(k)) el.setAttribute(k, String(v).slice(0, 800));
+      svg.appendChild(el);
+    }
+    themeBtn.appendChild(svg);
+  }
+
+  dc.on('win:maximized', (v) => { isMax = v; renderMax(); });
+  dc.on('theme:state', applyTheme);
+  dc.on('theme:icon', applyIcon);
+  dc.on('hl:detected', setDetected);
+
+  renderMax(); renderPin();
+  dc.invoke('win:is-maximized').then((v) => { isMax = v; renderMax(); });
+  dc.invoke('win:is-pinned').then((v) => { isPinned = v; renderPin(); });
+  dc.invoke('hl:get-mode').then((m) => { langSel.value = m === 'off' || LABEL[m] ? m : 'auto'; });
+  dc.invoke('hl:get-detected').then(setDetected);
+  dc.invoke('theme:get').then(({ state, icon }) => { applyTheme(state); applyIcon(icon); });
+</script>
+</body>
+</html>

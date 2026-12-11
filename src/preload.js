@@ -12,48 +12,7 @@ const debug = (...a) => { if (store.get('dc-debug')) console.log('[dc]', ...a); 
 
 
 
-const ICONS = {
-  min: '<svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg>',
-  max: '<svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7" rx="1"/></svg>',
-  restore:
-    '<svg viewBox="0 0 12 12"><rect x="2.5" y="4" width="5.5" height="5.5" rx="1"/><path d="M4 4V3.5a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1V7a1 1 0 0 1-1 1H8"/></svg>',
-  close: '<svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>',
-  pin: '<svg viewBox="0 0 12 12"><circle cx="6" cy="4.2" r="2.4"/><path d="M6 6.6v4.2"/></svg>',
-};
 
-
-
-const LANGS = [
-  ['javascript', 'JavaScript'], ['typescript', 'TypeScript'], ['json', 'JSON'], ['python', 'Python'],
-  ['java', 'Java'], ['c', 'C'], ['cpp', 'C++'], ['csharp', 'C#'], ['go', 'Go'], ['rust', 'Rust'],
-  ['php', 'PHP'], ['ruby', 'Ruby'], ['swift', 'Swift'], ['kotlin', 'Kotlin'], ['bash', 'Shell'],
-  ['powershell', 'PowerShell'], ['sql', 'SQL'], ['css', 'CSS'], ['scss', 'SCSS'], ['xml', 'HTML / XML'],
-  ['yaml', 'YAML'], ['markdown', 'Markdown'], ['ini', 'INI / TOML'], ['dockerfile', 'Dockerfile'],
-  ['lua', 'Lua'], ['dart', 'Dart'],
-];
-const LANG_LABEL = Object.fromEntries(LANGS);
-
-let bar, maxBtn, themeBtn, pinBtn, langSel, autoOpt;
-let isMax = false;
-let isPinned = false;
-let lastThemeIcon = '';
-
-ipcRenderer.on('win:maximized', (_e, v) => {
-  isMax = v;
-  renderMax();
-});
-
-function renderMax() {
-  if (!maxBtn) return;
-  maxBtn.innerHTML = isMax ? ICONS.restore : ICONS.max;
-  maxBtn.title = isMax ? 'Restore' : 'Maximize';
-}
-
-function renderPin() {
-  if (!pinBtn) return;
-  pinBtn.classList.toggle('on', isPinned);
-  pinBtn.title = isPinned ? 'Unpin from top' : 'Keep on top';
-}
 
 
 function siteThemeButton() {
@@ -68,91 +27,34 @@ function siteThemeButton() {
 
 
 
-function syncTheme() {
-  if (!themeBtn) return;
-  const src = siteThemeButton();
-  themeBtn.hidden = !src;
-  const svg = src && src.querySelector('svg');
-  if (svg && svg.outerHTML !== lastThemeIcon) {
-    lastThemeIcon = svg.outerHTML;
-    themeBtn.innerHTML = lastThemeIcon;
-  }
+const SHAPES = new Set(['path', 'circle', 'rect', 'line', 'polyline', 'polygon']);
+const SHAPE_ATTRS = ['d', 'cx', 'cy', 'r', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'rx', 'ry', 'width', 'height', 'points'];
+
+
+let lastIcon = '';
+function reportIcon() {
+  const svg = siteThemeButton()?.querySelector('svg');
+  const payload = svg
+    ? {
+        viewBox: svg.getAttribute('viewBox') || '0 0 16 16',
+        shapes: [...svg.querySelectorAll('*')]
+          .filter((n) => SHAPES.has(n.tagName.toLowerCase()))
+          .map((n) => ({
+            tag: n.tagName.toLowerCase(),
+            attrs: Object.fromEntries(SHAPE_ATTRS.filter((a) => n.hasAttribute(a)).map((a) => [a, n.getAttribute(a)])),
+          })),
+      }
+    : null;
+  const sig = JSON.stringify(payload);
+  if (sig !== lastIcon) { lastIcon = sig; ipcRenderer.send('theme:icon', payload); }
 }
 
-function setDetected(id) {
-  if (!autoOpt) return;
-  const label = id ? 'Auto · ' + (LANG_LABEL[id] || id) : 'Auto';
-  if (autoOpt.textContent !== label) autoOpt.textContent = label;
-}
+ipcRenderer.on('theme:click', () => {
+  siteThemeButton()?.click(); // the site does the actual theme switch
+  setTimeout(() => { reportIcon(); reportBg(); }, 80);
+});
 
-function buildTitlebar() {
-  if (document.getElementById('dc-titlebar')) return;
-  bar = document.createElement('div');
-  bar.id = 'dc-titlebar'; // from inject.css
-  const root = bar.attachShadow({ mode: 'open' });
-  root.innerHTML = `
-    <style>
-      :host { color-scheme: light; }
-      .row { display:flex; justify-content:flex-end; align-items:stretch; height:100%; color:var(--dc-fg,#1f2937); }
-      button, select { -webkit-app-region:no-drag; appearance:none; border:0; background:transparent; color:inherit;
-        padding:0; cursor:default; opacity:.65; transition:background-color .12s, opacity .12s; outline:none; }
-      button { width:38px; display:flex; align-items:center; justify-content:center; }
-      select { font:11px/1 system-ui, sans-serif; padding:0 10px; field-sizing:content; max-width:170px; text-align:center; }
-      button:hover, select:hover { opacity:1; background:rgba(127,127,127,.2); }
-      button.on { opacity:1; }
-      button.on circle { fill:currentColor; }
-      button.close:hover { background:#e81123; color:#fff; }
-      [hidden] { display:none !important; }
-      svg { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:1.2; stroke-linecap:round; stroke-linejoin:round; }
-      .theme svg { width:14px !important; height:14px !important; stroke-width:1.5; }
-    </style>
-    <div class="row">
-      <select class="lang" title="Syntax highlighting">
-        <option value="auto">Auto</option>
-        <option value="off">Off</option>
-        ${LANGS.map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}
-      </select>
-      <button class="pin"></button>
-      <button class="theme" title="Toggle theme" hidden></button>
-      <button class="min" title="Minimize">${ICONS.min}</button>
-      <button class="max"></button>
-      <button class="close" title="Close">${ICONS.close}</button>
-    </div>`;
 
-  langSel = root.querySelector('.lang');
-  autoOpt = langSel.querySelector('option[value="auto"]');
-  pinBtn = root.querySelector('.pin');
-  themeBtn = root.querySelector('.theme');
-  maxBtn = root.querySelector('.max');
-  pinBtn.innerHTML = ICONS.pin;
-
-  langSel.value = LANG_LABEL[hlMode] || hlMode === 'off' ? hlMode : 'auto';
-  langSel.onchange = () => {
-    hlMode = langSel.value;
-    store.set('dc-lang', hlMode);
-    if (hlMode !== 'auto') setDetected(null);
-    scheduleHighlight(0);
-  };
-  pinBtn.onclick = async () => {
-    isPinned = await ipcRenderer.invoke('win:toggle-pin');
-    renderPin();
-  };
-  themeBtn.onclick = () => {
-    siteThemeButton()?.click(); // the site does the actual theme switch
-    setTimeout(() => { syncTheme(); reportBg(); }, 80);
-  };
-  root.querySelector('.min').onclick = () => ipcRenderer.send('win:minimize');
-  maxBtn.onclick = () => ipcRenderer.send('win:toggle-maximize');
-  root.querySelector('.close').onclick = () => ipcRenderer.send('win:close');
-
-  document.documentElement.appendChild(bar);
-  renderMax();
-  renderPin();
-  ipcRenderer.invoke('win:is-maximized').then((v) => { isMax = v; renderMax(); });
-  ipcRenderer.invoke('win:is-pinned').then((v) => { isPinned = v; renderPin(); });
-  syncTheme();
-  setInterval(syncTheme, 400);
-}
 
 
 let ctx;
@@ -184,10 +86,6 @@ function reportBg() {
     ipcRenderer.send('chrome:bg', rgb);
     const light = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255 > 0.5;
     document.documentElement.setAttribute('data-dc-theme', light ? 'light' : 'dark');
-    if (bar) {
-      bar.style.setProperty('--dc-fg', light ? '#1f2937' : '#e5e7eb'); // title bar icon colour
-      bar.style.colorScheme = light ? 'light' : 'dark'; // native dropdown list colours
-    }
   }, 60);
 }
 
@@ -349,6 +247,23 @@ async function highlightPass() {
     '| ranges:', buckets.reduce((n, b) => n + b.length, 0));
 }
 
+
+let lastDetected;
+function setDetected(id) {
+  if (id === lastDetected) return;
+  lastDetected = id;
+  ipcRenderer.send('hl:detected', id || null);
+}
+
+ipcRenderer.on('hl:set-mode', (_e, mode) => {
+  hlMode = mode;
+  if (mode !== 'auto') setDetected(null);
+  scheduleHighlight(0);
+});
+
+
+
+
 function scheduleHighlight(delay = 150) {
   clearTimeout(hlTimer);
   hlTimer = setTimeout(highlightPass, delay);
@@ -369,8 +284,11 @@ function dismissPromoModal() {
 
 
 window.addEventListener('DOMContentLoaded', () => {
-  buildTitlebar();
   reportBg();
+    reportIcon();
+  setInterval(reportIcon, 400);
+  ipcRenderer.invoke('hl:get-mode').then((m) => { hlMode = m || 'auto'; scheduleHighlight(0); });
+
   dismissPromoModal();
 
 

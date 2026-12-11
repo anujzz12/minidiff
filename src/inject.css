@@ -1,5 +1,5 @@
 :root {
-  --dc-titlebar-h: 28px;
+
 
   /* syntax colours: light page */
   --hl-comment: #6b7280;
@@ -25,112 +25,52 @@
 }
 
 
+/* nav */
 
 nav[class*="nav_nav__"] {
   display: none !important;
 }
 
 
-
+/* sidebar */
 [class*="sidebar_wrapper__"] {
   display: none !important;
 }
 
 
-
-[class*="diff-checker_ads__"] {
-  display: none !important;
-}
-
-div:has(> div.hide-print > div > a[class*="native-single_"]) {
-  display: none !important;
-}
-
-body>.fixed.inset-0:has(.mkt-modal-glow) {
-  display: none !important;
-}
-
-
-div:has(> div > #text-features) {
-  display: none !important;
-}
-
-
-footer {
-  display: none !important;
-}
+[class*="diff-checker_ads__"] { display: none !important; }
 
 
 
-body>.fixed.inset-0:has(.mkt-modal-glow) {
-  display: none !important;
-}
+div:has(> div.hide-print > div > a[class*="native-single_"]) { display: none !important; }
+
+
+
+div:has(> div > #text-features) { display: none !important; }
+
+
+
+footer { display: none !important; }
+
+
+
+body > .fixed.inset-0:has(.mkt-modal-glow) { display: none !important; }
 
 
 #credential_picker_container,
-iframe[src*="accounts.google.com/gsi"] {
-  display: none !important;
-}
+iframe[src*="accounts.google.com/gsi"] { display: none !important; }
 
 
 
-
-#dc-titlebar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: var(--dc-titlebar-h);
-  -webkit-app-region: drag;
-  z-index: 2147483647;
-}
-
-
-
-#page {
-  padding-top: calc(var(--dc-titlebar-h) + 4px) !important;
-}
-
-
-::highlight(hl-comment) {
-  color: var(--hl-comment);
-}
-
-::highlight(hl-string) {
-  color: var(--hl-string);
-}
-
-::highlight(hl-number) {
-  color: var(--hl-number);
-}
-
-::highlight(hl-keyword) {
-  color: var(--hl-keyword);
-}
-
-::highlight(hl-type) {
-  color: var(--hl-type);
-}
-
-::highlight(hl-function) {
-  color: var(--hl-function);
-}
-
-::highlight(hl-attr) {
-  color: var(--hl-attr);
-}
-
-::highlight(hl-meta) {
-  color: var(--hl-meta);
-}
-
-body {
-  padding-top: 32px !important;
-  box-sizing: border-box;
-}
-
-
-
+/* suntax highlightin */
+::highlight(hl-comment)  { color: var(--hl-comment); }
+::highlight(hl-string)   { color: var(--hl-string); }
+::highlight(hl-number)   { color: var(--hl-number); }
+::highlight(hl-keyword)  { color: var(--hl-keyword); }
+::highlight(hl-type)     { color: var(--hl-type); }
+::highlight(hl-function) { color: var(--hl-function); }
+::highlight(hl-attr)     { color: var(--hl-attr); }
+::highlight(hl-meta)     { color: var(--hl-meta); }
 
 html {
   scrollbar-width: thin;
