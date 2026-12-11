@@ -2,7 +2,7 @@
 
 ## v0.2.1 - 2026-12-11
 
-- fixed title bar ui clash with control buttons in diff view.
+- fixed title bar clash of control buttons with website's buttons in diff view
 
 ## v0.2.0 - 2026-12-04
 

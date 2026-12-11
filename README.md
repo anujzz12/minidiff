@@ -2,6 +2,12 @@
 
 A minimal desktop shell around [diffchecker.com](https://www.diffchecker.com)'s text diff.
 
+<details>
+<summary> Changelog + Showcase</summary>
+
+[v0.2.1](https://github.com/anujzz12/minidiff/releases/tag/v0.2.1)
+
+patch update: fixed title bar clash of control buttons with website's buttons in diff view.
 
 [v0.2.0](https://github.com/anujzz12/minidiff/releases/tag/v0.2.0)
 
@@ -18,12 +24,14 @@ added:
 
 ![alt text](ss/image.png)
 
+</details>
+
 ## Install
 
 Grab the latest build from [Releases](../../releases):
 
-- `minidiff-0.1.0-setup.exe`: installer
-- `minidiff-0.1.0-portable.exe`: no install
+- `minidiff-0.2.1-setup.exe`: installer
+- `minidiff-0.2.1-portable.exe`: no install
 
 the builds are unsigned, so windows may warn on first run
 
